@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class RoomType extends Model
 {
@@ -12,11 +13,12 @@ class RoomType extends Model
     protected $fillable = [
         'name',
         'description',
-        'base_price', // <--- CE CHAMP DOIT ÊTRE DANS $fillable
+        'base_price',
+        'max_guests',
     ];
 
-    public function rooms()
+    public function rooms(): HasMany
     {
-        return $this->hasMany(Room::class);
+        return $this->hasMany(Room::class, 'room_type_id');
     }
 }

@@ -3,19 +3,21 @@
 namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\DB;
+use App\Models\RoomType;
 
 class RoomTypeSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     */
     public function run(): void
     {
-        DB::table('room_types')->insert([
-            ['name' => 'Chambre Simple', 'price' => 50.00, 'created_at' => now(), 'updated_at' => now()],
-            ['name' => 'Chambre Double', 'price' => 80.00, 'created_at' => now(), 'updated_at' => now()],
-            ['name' => 'Suite Familiale', 'price' => 150.00, 'created_at' => now(), 'updated_at' => now()],
-        ]);
+        $types = [
+            ['name' => 'Famillial', 'description' => 'Grande chambre familiale', 'base_price' => 5000.00, 'max_guests' => 5],
+            ['name' => 'Single',    'description' => 'Chambre simple',           'base_price' => 2500.00, 'max_guests' => 1],
+            ['name' => 'Double',    'description' => 'Chambre double',           'base_price' => 3500.00, 'max_guests' => 2],
+            ['name' => 'Suite',     'description' => 'Suite de luxe',            'base_price' => 8000.00, 'max_guests' => 4],
+        ];
+
+        foreach ($types as $t) {
+            RoomType::updateOrCreate(['name' => $t['name']], $t);
+        }
     }
 }

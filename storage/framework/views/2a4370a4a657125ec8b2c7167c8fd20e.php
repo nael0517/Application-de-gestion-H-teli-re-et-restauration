@@ -230,5 +230,4 @@ unset($__errorArgs, $__bag); ?><!--[if ENDBLOCK]><![endif]-->
         </div>
     </div>
 
-</div>
-<?php /**PATH C:\laragon\www\hotel-reservation-app\resources\views/livewire/client-manager.blade.php ENDPATH**/ ?>
+</div><?php /**PATH C:\laragon\www\hotel-reservation-app\resources\views/livewire/client-manager.blade.php ENDPATH**/ ?>

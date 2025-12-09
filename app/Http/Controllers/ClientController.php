@@ -6,6 +6,10 @@ use Illuminate\Http\Request;
 use App\Models\Client;
 use Illuminate\View\View;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Session;
 
 class ClientController extends Controller
 {
@@ -14,11 +18,11 @@ class ClientController extends Controller
      */
     public function index(): View
     {
-        // Récupère tous les clients. Nous pourrions ajouter la pagination plus tard.
         $clients = Client::all();
 
         return view('clients.index', [
             'clients' => $clients,
+            // 'header' est nécessaire pour le slot header du layout
             'header' => 'Gestion des Clients',
         ]);
     }
@@ -28,8 +32,9 @@ class ClientController extends Controller
      */
     public function create(): View
     {
-        // Logique pour afficher le formulaire
-        return view('clients.create');
+        return view('clients.create', [
+            'header' => 'Ajouter un Nouveau Client',
+        ]);
     }
 
     /**
@@ -37,8 +42,34 @@ class ClientController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
-        // Logique de validation et de stockage
-        return redirect()->route('clients.index')->with('success', 'Client créé avec succès.');
+        // 1. Validation des données, vérifiant les unicité
+        $validated = $request->validate([
+            'nom' => 'required|string|max:255',
+            'prenom' => 'required|string|max:255',
+            'telephone' => 'required|string|max:20|unique:clients,telephone',
+            'email' => 'nullable|email|max:255',
+            'type_piece_identite' => 'required|string|in:CNIE,Passeport,Permis,Autre',
+            'numero_piece_identite' => 'required|string|max:50|unique:clients,numero_piece_identite',
+            'adresse' => 'nullable|string|max:255',
+            'ville' => 'nullable|string|max:255',
+            'pays' => 'nullable|string|max:255',
+        ]);
+
+        // 2. Création du client avec traçabilité
+        try {
+            DB::transaction(function () use ($validated) {
+                Client::create([
+                    ...$validated,
+                    'created_by' => Auth::id(), 
+                ]);
+            });
+            Session::flash('success', 'Client créé avec succès.');
+        } catch (\Exception $e) {
+            // Gérer les erreurs de base de données ou autres
+            Session::flash('error', 'Erreur lors de la création du client: ' . $e->getMessage());
+        }
+        
+        return redirect()->route('clients.index');
     }
 
     /**
@@ -46,8 +77,13 @@ class ClientController extends Controller
      */
     public function show(Client $client): View
     {
-        // Logique pour afficher les détails
-        return view('clients.show', compact('client'));
+        // Chargement des réservations et séjours associés pour l'historique
+        $client->load('reservations.chambre', 'sejours.chambre');
+
+        return view('clients.show', [
+            'client' => $client,
+            'header' => "Détails du Client: {$client->nom} {$client->prenom}"
+        ]);
     }
 
     /**
@@ -55,8 +91,10 @@ class ClientController extends Controller
      */
     public function edit(Client $client): View
     {
-        // Logique pour afficher le formulaire d'édition
-        return view('clients.edit', compact('client'));
+        return view('clients.edit', [
+            'client' => $client,
+            'header' => 'Modification du Client'
+        ]);
     }
 
     /**
@@ -64,8 +102,31 @@ class ClientController extends Controller
      */
     public function update(Request $request, Client $client): RedirectResponse
     {
-        // Logique de validation et de mise à jour
-        return redirect()->route('clients.index')->with('success', 'Client mis à jour avec succès.');
+        // 1. Validation des données
+        $validated = $request->validate([
+            'nom' => 'required|string|max:255',
+            'prenom' => 'required|string|max:255',
+            // Règle d'unicité qui ignore l'enregistrement actuel pour téléphone et pièce d'identité
+            'telephone' => ['required', 'string', 'max:20', 
+                            Rule::unique('clients', 'telephone')->ignore($client->id)],
+            'email' => 'nullable|email|max:255',
+            'type_piece_identite' => 'required|string|in:CNIE,Passeport,Permis,Autre',
+            'numero_piece_identite' => ['required', 'string', 'max:50', 
+                                        Rule::unique('clients', 'numero_piece_identite')->ignore($client->id)],
+            'adresse' => 'nullable|string|max:255',
+            'ville' => 'nullable|string|max:255',
+            'pays' => 'nullable|string|max:255',
+        ]);
+
+        // 2. Mise à jour de l'enregistrement
+        try {
+            $client->update($validated);
+            Session::flash('success', 'Client mis à jour avec succès.');
+        } catch (\Exception $e) {
+             Session::flash('error', 'Erreur lors de la mise à jour du client: ' . $e->getMessage());
+        }
+        
+        return redirect()->route('clients.index');
     }
 
     /**
@@ -73,7 +134,17 @@ class ClientController extends Controller
      */
     public function destroy(Client $client): RedirectResponse
     {
-        $client->delete();
-        return redirect()->route('clients.index')->with('success', 'Client supprimé avec succès.');
+        // NOTE: Il est crucial de vérifier si des réservations ou séjours sont actifs
+        // pour ce client avant de le supprimer, ou d'utiliser le soft-delete.
+        
+        try {
+            $client->delete();
+            Session::flash('success', 'Client supprimé avec succès.');
+        } catch (\Exception $e) {
+             // Si la suppression échoue (ex: clé étrangère liée à une réservation), informer l'utilisateur.
+             Session::flash('error', 'Impossible de supprimer le client. Il est lié à des réservations ou séjours.');
+        }
+        
+        return redirect()->route('clients.index');
     }
 }

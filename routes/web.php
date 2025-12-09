@@ -3,7 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Http\Request;
-
+use App\livewire\ClientForm;
 use App\Livewire\UserManager;
 use App\Livewire\ReservationManager;
 use App\Livewire\ClientManager;
